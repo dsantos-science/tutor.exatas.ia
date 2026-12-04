@@ -1,0 +1,346 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<style>
+  :root {
+    --bg: #0e1117; --card: #161b22; --card-2: #11141a; --linha: #30363d; --tecla: #21262d;
+    --texto: #c9d1d9; --fraco: #8b949e; --azul: #58a6ff; --verde: #238636; --verde-2: #2ea043;
+    --ambar: #e3b341; --vermelho: #f85149;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { background: transparent; }
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    color: var(--texto);
+    user-select: none;
+  }
+  .calc {
+    background: linear-gradient(180deg, var(--card) 0%, var(--card-2) 100%);
+    border: 1px solid var(--linha);
+    border-radius: 12px;
+    padding: 10px;
+    transition: border-color .3s ease, box-shadow .3s ease;
+    outline: none;
+  }
+  .calc:hover, .calc:focus-within { border-color: var(--azul); box-shadow: 0 10px 30px rgba(88,166,255,.12); }
+  .visor {
+    background: rgba(0,0,0,.35);
+    border: 1px solid var(--linha);
+    border-radius: 10px;
+    padding: 8px 12px;
+    margin-bottom: 8px;
+    min-height: 76px;
+    display: flex; flex-direction: column; justify-content: center; align-items: flex-end;
+    position: relative;
+  }
+  .modo {
+    position: absolute; left: 10px; top: 7px;
+    font-size: 10px; font-weight: 700; letter-spacing: 1px; color: var(--azul);
+  }
+  .expressao {
+    font-family: "JetBrains Mono", Consolas, monospace;
+    font-size: 15px; color: var(--fraco);
+    max-width: 100%; overflow-x: auto; white-space: nowrap; min-height: 20px;
+    scrollbar-width: none; user-select: text;
+  }
+  .expressao::-webkit-scrollbar { display: none; }
+  .resultado {
+    font-size: 28px; font-weight: 800; color: #fff; letter-spacing: -.5px;
+    max-width: 100%; overflow-x: auto; white-space: nowrap; user-select: text;
+    scrollbar-width: none;
+  }
+  .resultado.previa { color: var(--fraco); font-weight: 600; font-size: 22px; }
+  .resultado.erro { color: var(--vermelho); font-size: 15px; font-weight: 600; }
+  .teclas { display: grid; grid-template-columns: repeat(5, 1fr); gap: 5px; }
+  button {
+    font-family: inherit; font-size: 15px; font-weight: 600;
+    background: var(--tecla); color: var(--texto);
+    border: 1px solid var(--linha); border-radius: 9px;
+    height: 36px; cursor: pointer;
+    transition: transform .15s ease, border-color .2s ease, background .2s ease;
+  }
+  button:hover { border-color: var(--azul); color: #fff; transform: translateY(-1px); }
+  button:active { transform: scale(.95); }
+  button:focus-visible { outline: 2px solid var(--azul); outline-offset: 1px; }
+  .num { background: #2a3039; color: #fff; }
+  .op { color: var(--azul); }
+  .fn { font-size: 13px; color: var(--fraco); }
+  .limpar { color: var(--vermelho); }
+  .igual { background: var(--verde); color: #fff; border-color: rgba(240,246,252,.1); }
+  .igual:hover { background: var(--verde-2); box-shadow: 0 6px 16px rgba(46,160,67,.35); }
+  .modo-btn { font-size: 12px; color: var(--azul); }
+  .rodape { display: flex; align-items: center; gap: 6px; margin-top: 8px; }
+  .historico { flex: 1; display: flex; gap: 5px; overflow-x: auto; scrollbar-width: none; }
+  .historico::-webkit-scrollbar { display: none; }
+  .hist-item {
+    flex: none; height: 26px; padding: 0 9px; font-size: 12px; font-weight: 500;
+    color: var(--fraco); background: rgba(255,255,255,.04); border-radius: 7px;
+  }
+  .copiar { flex: none; height: 26px; padding: 0 10px; font-size: 12px; }
+  .vazio { font-size: 11px; color: #6e7681; padding: 4px 2px; }
+</style>
+</head>
+<body>
+<div class="calc" id="calc" tabindex="0" aria-label="Calculadora científica">
+  <div class="visor">
+    <span class="modo" id="modo">DEG</span>
+    <div class="expressao" id="expressao"></div>
+    <div class="resultado" id="resultado">0</div>
+  </div>
+  <div class="teclas" id="teclas"></div>
+  <div class="rodape">
+    <div class="historico" id="historico"><span class="vazio">Histórico aparece aqui · clique para reutilizar</span></div>
+    <button class="copiar" id="copiar" title="Copiar resultado">📋 Copiar</button>
+  </div>
+</div>
+
+<script>
+(function () {
+  "use strict";
+
+  // [rótulo, texto inserido ou ação, classe]
+  var TECLAS = [
+    ["DEG", "#modo", "modo-btn"], ["(", "(", "op"], [")", ")", "op"], ["%", "%", "op"], ["AC", "#limpar", "limpar"],
+    ["sin", "sin(", "fn"], ["cos", "cos(", "fn"], ["tan", "tan(", "fn"], ["log", "log(", "fn"], ["ln", "ln(", "fn"],
+    ["x²", "^2", "fn"], ["xʸ", "^", "fn"], ["√", "√(", "fn"], ["n!", "!", "fn"], ["⌫", "#apagar", "fn"],
+    ["7", "7", "num"], ["8", "8", "num"], ["9", "9", "num"], ["÷", "÷", "op"], ["π", "π", "fn"],
+    ["4", "4", "num"], ["5", "5", "num"], ["6", "6", "num"], ["×", "×", "op"], ["e", "e", "fn"],
+    ["1", "1", "num"], ["2", "2", "num"], ["3", "3", "num"], ["−", "−", "op"], ["ANS", "ANS", "fn"],
+    ["0", "0", "num"], [",", ",", "num"], ["10ˣ", "10^", "fn"], ["+", "+", "op"], ["=", "#igual", "igual"]
+  ];
+
+  var estado = { expr: "", graus: true, ans: 0, historico: [] };
+  var el = function (id) { return document.getElementById(id); };
+
+  // Guarda o estado no navegador, para sobreviver ao redesenho da página
+  try {
+    var salvo = JSON.parse(localStorage.getItem("calculadora_tutor") || "null");
+    if (salvo) estado = Object.assign(estado, salvo);
+  } catch (e) {}
+  function salvar() {
+    try { localStorage.setItem("calculadora_tutor", JSON.stringify(estado)); } catch (e) {}
+  }
+
+  // ---------- Avaliador (sem eval): números, + − × ÷ ^ ! %, funções e constantes ----------
+  function tokenizar(texto) {
+    var t = texto.replace(/×|\*/g, "*").replace(/÷|\//g, "/").replace(/−/g, "-").replace(/π/g, "pi").replace(/√/g, "sqrt");
+    var tokens = [], i = 0, m;
+    while (i < t.length) {
+      var resto = t.slice(i);
+      if ((m = resto.match(/^\s+/))) { i += m[0].length; continue; }
+      if ((m = resto.match(/^\d+(?:[.,]\d*)?|^[.,]\d+/))) { tokens.push({ t: "num", v: parseFloat(m[0].replace(",", ".")) }); i += m[0].length; continue; }
+      if ((m = resto.match(/^[A-Za-z]+/))) { tokens.push({ t: "id", v: m[0].toLowerCase() }); i += m[0].length; continue; }
+      if ("+-*/^()!%".indexOf(t[i]) >= 0) { tokens.push({ t: t[i] }); i++; continue; }
+      throw new Error("Símbolo inválido: " + t[i]);
+    }
+    return tokens;
+  }
+
+  var FUNCOES = {
+    sin: function (x) { return Math.sin(estado.graus ? x * Math.PI / 180 : x); },
+    cos: function (x) { return Math.cos(estado.graus ? x * Math.PI / 180 : x); },
+    tan: function (x) {
+      if (estado.graus && Math.abs(((x % 180) + 180) % 180 - 90) < 1e-12) throw new Error("tan indefinida");
+      return Math.tan(estado.graus ? x * Math.PI / 180 : x);
+    },
+    log: function (x) { return Math.log10(x); },
+    ln: function (x) { return Math.log(x); },
+    sqrt: function (x) { if (x < 0) throw new Error("Raiz de negativo"); return Math.sqrt(x); }
+  };
+
+  function fatorial(n) {
+    if (n < 0 || !Number.isInteger(n)) throw new Error("n! só para inteiros ≥ 0");
+    if (n > 170) return Infinity;
+    var r = 1; for (var k = 2; k <= n; k++) r *= k; return r;
+  }
+
+  function avaliar(texto) {
+    var tokens = tokenizar(texto), p = 0;
+    var ver = function () { return tokens[p]; };
+    var comeca_fator = function (tk) { return tk && (tk.t === "num" || tk.t === "id" || tk.t === "("); };
+
+    function expressao() {
+      var v = termo();
+      while (ver() && (ver().t === "+" || ver().t === "-")) {
+        var op = tokens[p++].t, d = termo();
+        v = op === "+" ? v + d : v - d;
+      }
+      return v;
+    }
+    function termo() {
+      var v = unario();
+      while (true) {
+        var tk = ver();
+        if (tk && (tk.t === "*" || tk.t === "/")) {
+          p++; var d = unario();
+          if (tk.t === "/" && d === 0) throw new Error("Divisão por zero");
+          v = tk.t === "*" ? v * d : v / d;
+        } else if (comeca_fator(tk)) {
+          v = v * unario();   // multiplicação implícita: 2π, 3(4), 2sin(30)
+        } else break;
+      }
+      return v;
+    }
+    function unario() {
+      if (ver() && ver().t === "-") { p++; return -unario(); }
+      if (ver() && ver().t === "+") { p++; return unario(); }
+      return potencia();
+    }
+    function potencia() {
+      var base = posfixo();
+      if (ver() && ver().t === "^") { p++; return Math.pow(base, unario()); }   // associa à direita
+      return base;
+    }
+    function posfixo() {
+      var v = primario();
+      while (ver() && (ver().t === "!" || ver().t === "%")) {
+        v = tokens[p++].t === "!" ? fatorial(v) : v / 100;
+      }
+      return v;
+    }
+    function primario() {
+      var tk = tokens[p++];
+      if (!tk) throw new Error("incompleta");
+      if (tk.t === "num") return tk.v;
+      if (tk.t === "(") {
+        var v = expressao();
+        if (!ver() || ver().t !== ")") throw new Error("incompleta");
+        p++; return v;
+      }
+      if (tk.t === "id") {
+        if (tk.v === "pi") return Math.PI;
+        if (tk.v === "e") return Math.E;
+        if (tk.v === "ans") return estado.ans;
+        if (FUNCOES[tk.v]) return FUNCOES[tk.v](posfixo());
+        throw new Error("Função desconhecida: " + tk.v);
+      }
+      throw new Error("incompleta");
+    }
+
+    var resultado = expressao();
+    if (p < tokens.length) throw new Error("Expressão inválida");
+    if (!isFinite(resultado) || isNaN(resultado)) throw new Error("Resultado indefinido");
+    return resultado;
+  }
+
+  function fecharParenteses(texto) {
+    var abertos = (texto.match(/\(/g) || []).length - (texto.match(/\)/g) || []).length;
+    return texto + ")".repeat(Math.max(0, abertos));
+  }
+
+  // ---------- Formatação brasileira (vírgula decimal) ----------
+  function formatar(x) {
+    if (Math.abs(x) < 1e-12) x = 0;
+    var abs = Math.abs(x);
+    if (abs !== 0 && (abs >= 1e12 || abs < 1e-6)) {
+      var partes = x.toExponential(6).split("e");               // "6.020000", "+23"
+      var mantissa = partes[0].replace(/\.?0+$/, "").replace(".", ",");
+      return mantissa + " × 10^" + partes[1].replace("+", "");    // 6,02 × 10^23
+    }
+    return x.toLocaleString("pt-BR", { maximumSignificantDigits: 12 });
+  }
+
+  // ---------- Interface ----------
+  function desenhar(final, erro) {
+    el("expressao").textContent = estado.expr;
+    el("modo").textContent = estado.graus ? "DEG" : "RAD";
+    var r = el("resultado");
+    r.className = "resultado";
+    if (erro) { r.textContent = erro; r.className = "resultado erro"; }
+    else if (final !== undefined) { r.textContent = formatar(final); }
+    else if (!estado.expr) { r.textContent = "0"; }
+    else {
+      try { r.textContent = formatar(avaliar(fecharParenteses(estado.expr))); r.className = "resultado previa"; }
+      catch (e) { r.textContent = ""; }
+    }
+    var h = el("historico");
+    h.innerHTML = "";
+    if (!estado.historico.length) {
+      h.innerHTML = '<span class="vazio">Histórico aparece aqui · clique para reutilizar</span>';
+    }
+    estado.historico.slice().reverse().forEach(function (item) {
+      var b = document.createElement("button");
+      b.className = "hist-item";
+      b.textContent = item.expr + " = " + formatar(item.valor);
+      b.title = "Usar este resultado";
+      b.onclick = function () { inserir(String(item.valor).replace(".", ",")); };
+      h.appendChild(b);
+    });
+  }
+
+  function inserir(texto) { estado.expr += texto; salvar(); desenhar(); }
+
+  function igual() {
+    if (!estado.expr) return;
+    var expr = fecharParenteses(estado.expr);
+    try {
+      var valor = avaliar(expr);
+      estado.ans = valor;
+      estado.historico.push({ expr: expr, valor: valor });
+      estado.historico = estado.historico.slice(-8);
+      estado.expr = "";
+      salvar();
+      desenhar(valor);
+      el("expressao").textContent = expr + " =";
+    } catch (e) {
+      desenhar(undefined, e.message === "incompleta" ? "Expressão incompleta" : e.message);
+    }
+  }
+
+  function acao(valor) {
+    if (valor === "#limpar") { estado.expr = ""; salvar(); desenhar(); }
+    else if (valor === "#apagar") {
+      estado.expr = estado.expr.replace(/(sin\(|cos\(|tan\(|log\(|ln\(|√\(|ANS|.)$/, "");
+      salvar(); desenhar();
+    }
+    else if (valor === "#igual") igual();
+    else if (valor === "#modo") { estado.graus = !estado.graus; salvar(); desenhar(); }
+    else inserir(valor);
+  }
+
+  TECLAS.forEach(function (tecla) {
+    var b = document.createElement("button");
+    b.textContent = tecla[0];
+    b.className = tecla[2];
+    b.onclick = function () { acao(tecla[1]); el("calc").focus(); };
+    el("teclas").appendChild(b);
+  });
+
+  // Teclado físico (com a calculadora em foco)
+  document.addEventListener("keydown", function (ev) {
+    var k = ev.key;
+    if (/^[0-9]$/.test(k)) inserir(k);
+    else if (k === "," || k === ".") inserir(",");
+    else if (k === "+") inserir("+");
+    else if (k === "-") inserir("−");
+    else if (k === "*" || k === "x") inserir("×");
+    else if (k === "/") { inserir("÷"); ev.preventDefault(); }
+    else if ("^()!%".indexOf(k) >= 0) inserir(k);
+    else if (k === "Enter" || k === "=") { igual(); ev.preventDefault(); }
+    else if (k === "Backspace") acao("#apagar");
+    else if (k === "Escape" || k === "Delete") acao("#limpar");
+    else if (k === "p") inserir("π");
+    else return;
+  });
+
+  // Copiar resultado
+  el("copiar").onclick = function () {
+    var texto = el("resultado").textContent;
+    var feito = function () { el("copiar").textContent = "✅ Copiado"; setTimeout(function () { el("copiar").textContent = "📋 Copiar"; }, 1200); };
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(texto).then(feito, function () { copiarAntigo(texto); feito(); });
+    } else { copiarAntigo(texto); feito(); }
+  };
+  function copiarAntigo(texto) {
+    var area = document.createElement("textarea");
+    area.value = texto; document.body.appendChild(area); area.select();
+    try { document.execCommand("copy"); } catch (e) {}
+    document.body.removeChild(area);
+  }
+
+  desenhar();
+})();
+</script>
+</body>
+</html>

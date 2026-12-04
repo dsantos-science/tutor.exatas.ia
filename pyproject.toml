@@ -1,0 +1,42 @@
+[project]
+name = "professor-de-exatas"
+version = "2.0.0"
+description = "Tutor de Matemática, Física, Lógica e Estatística com Gemini + SymPy"
+requires-python = ">=3.12"
+# Fonte da verdade das dependências: requirements.txt / requirements-dev.txt
+
+# ---------------------------------------------------------------- Lint e formatação
+[tool.ruff]
+line-length = 120
+target-version = "py312"
+extend-exclude = ["dados"]
+
+[tool.ruff.lint]
+select = [
+    "E", "W",   # pycodestyle
+    "F",        # pyflakes (imports e variáveis não usados, nomes indefinidos)
+    "B",        # bugbear (armadilhas comuns)
+    "I",        # imports ordenados
+    "UP",       # sintaxe moderna do Python
+    "SIM",      # simplificações
+    "RUF",      # regras do próprio ruff
+]
+ignore = [
+    "RUF001", "RUF002", "RUF003",  # acentos, travessões e emojis são intencionais (app em português)
+    "SIM108",  # ternários aninhados ficam menos legíveis que if/else
+]
+
+# ---------------------------------------------------------------- Testes
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["."]
+addopts = "-q"
+filterwarnings = ["ignore::DeprecationWarning"]
+
+# ---------------------------------------------------------------- Tipagem
+[tool.mypy]
+python_version = "3.12"
+ignore_missing_imports = true
+check_untyped_defs = true
+warn_unused_ignores = true
+exclude = ["^dados/", "^tests/"]

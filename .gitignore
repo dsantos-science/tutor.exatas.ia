@@ -1,0 +1,21 @@
+# Segredos: NUNCA versionar (o repositório é público)
+.streamlit/secrets.toml
+**/secrets.toml
+.env
+.env.*
+*.pem
+*.key
+
+# Dados do aluno, logs e cache da janela (histórico, cookies e sessões do WebView)
+dados/
+*.log
+*.bak
+
+# Python e ferramentas
+__pycache__/
+*.py[cod]
+*.tmp
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.venv/

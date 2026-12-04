@@ -1,0 +1,14 @@
+# Tema escuro (paleta estilo GitHub), combinando com assets/style.css
+[theme]
+base = "dark"
+primaryColor = "#58a6ff"
+backgroundColor = "#0e1117"
+secondaryBackgroundColor = "#161b22"
+textColor = "#c9d1d9"
+
+[server]
+# Nunca abrir abas no navegador: o app abre na janela própria (janela.py / ícone da Área de Trabalho)
+headless = true
+
+[browser]
+gatherUsageStats = false
